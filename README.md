@@ -1,4 +1,5 @@
 # Recipe Box API
+Note: Cloned and set up by Ingo on 11-29-2026.
 
 A small, working Flask + SQLite API for keeping recipes. Full CRUD, clean
 status codes - and **no authentication at all**. Anyone who can reach it can
