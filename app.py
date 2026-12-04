@@ -6,13 +6,14 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
 import sqlite3
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 from flask import Flask, g, jsonify, request
 from sqlite3 import IntegrityError # checks for duplicates
 
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
+
 
 # HELPERS =======================================
 def get_db():
@@ -39,6 +40,7 @@ def recipe_to_dict(row):
         "is_public": bool(row["is_public"]),
     }
 
+
 # GETS =====================================
 @app.get("/")
 def hello():
@@ -59,6 +61,7 @@ def get_recipe(recipe_id):
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
     return jsonify(recipe_to_dict(row))
+
 
 # POSTS ===========================================
 
@@ -100,6 +103,38 @@ def register_user():
         ),
         201,
     )
+
+
+@app.post("/login")
+def login():
+    data = request.get_json() or {}
+    username = data.get("username")
+    password = data.get("password")
+
+    if not username or not password:
+        return {"error": "Invalid credentials"}, 401
+
+    db = get_db()
+    user = db.execute(
+        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+    if user is None:
+        # generic failure – don't say if username or password is wrong
+        return {"error": "Invalid credentials"}, 401
+
+     # user was found: now verify the password against the stored hash
+    if not check_password_hash(user["password_hash"], password):
+        # generic failure again – same message/status as unknown user
+        return {"error": "Invalid credentials"}, 401
+
+    # success: return authenticated identity (no password or hash)
+    return {
+        "id": user["id"],
+        "username": user["username"],
+    }, 200
+
 
 @app.post("/recipes")
 def create_recipe():
@@ -158,6 +193,7 @@ def update_recipe(recipe_id):
         "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
     ).fetchone()
     return jsonify(recipe_to_dict(row))
+
 
 # DELETES ==============================================
 @app.delete("/recipes/<int:recipe_id>")
