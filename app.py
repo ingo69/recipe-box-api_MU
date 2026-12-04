@@ -112,7 +112,7 @@ def login():
     password = data.get("password")
 
     if not username or not password:
-        return {"error": "Invalid credentials"}, 401
+        return {"error": "Username and password are required"}, 400
 
     db = get_db()
     user = db.execute(
