@@ -6,14 +6,15 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
 import sqlite3
-
+from werkzeug.security import generate_password_hash
 from flask import Flask, g, jsonify, request
+from sqlite3 import IntegrityError # checks for duplicates
 
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
 
-
+# HELPERS =======================================
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(DATABASE)
@@ -38,7 +39,7 @@ def recipe_to_dict(row):
         "is_public": bool(row["is_public"]),
     }
 
-
+# GETS =====================================
 @app.get("/")
 def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
@@ -59,6 +60,46 @@ def get_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
     return jsonify(recipe_to_dict(row))
 
+# POSTS ===========================================
+
+@app.route("/users", methods=["POST"])
+def register_user():
+    data = request.get_json() or {}
+    username = data.get("username")
+    email = data.get("email")
+    password = data.get("password")
+   
+    # Basic validation: all required fields present and non-empty
+    if not username or not email or not password:
+        return jsonify({"error": "username, email, and password are required"}), 400
+
+    # HASH SECURITY FEATURE .............................
+    password_hash = generate_password_hash(password)
+    
+    # insert new user into database...................
+    db = get_db()
+    try:
+        cursor = db.execute(
+            "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
+            (username, email, password_hash),
+        )
+        db.commit()
+    except IntegrityError: 
+        # username or email already exists...
+        return jsonify({"error": "username or email already exists"}), 409
+    new_user_id = cursor.lastrowid
+    
+    # return response.....................
+    return (
+        jsonify(
+            {
+                "id": new_user_id,
+                "username": username,
+                "email": email,
+            }
+        ),
+        201,
+    )
 
 @app.post("/recipes")
 def create_recipe():
@@ -86,6 +127,7 @@ def create_recipe():
     return jsonify(recipe_to_dict(row)), 201
 
 
+# PATCHES ========================================
 @app.patch("/recipes/<int:recipe_id>")
 def update_recipe(recipe_id):
     data = request.get_json(silent=True)
@@ -117,7 +159,7 @@ def update_recipe(recipe_id):
     ).fetchone()
     return jsonify(recipe_to_dict(row))
 
-
+# DELETES ==============================================
 @app.delete("/recipes/<int:recipe_id>")
 def delete_recipe(recipe_id):
     db = get_db()
