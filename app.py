@@ -101,7 +101,7 @@ def register_user():
                 "email": email,
             }
         ),
-        201,
+        200,
     )
 
 
