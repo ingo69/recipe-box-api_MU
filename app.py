@@ -6,8 +6,8 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
 import sqlite3
-from werkzeug.security import generate_password_hash, check_password_hash
 from flask import Flask, g, jsonify, request
+from werkzeug.security import generate_password_hash, check_password_hash
 from sqlite3 import IntegrityError # checks for duplicates
 
 DATABASE = "recipes.db"
@@ -72,7 +72,7 @@ def register_user():
     email = data.get("email")
     password = data.get("password")
    
-    # Basic validation: all required fields present and non-empty
+    # Bsic validation: all required fields present and non-empty
     if not username or not email or not password:
         return jsonify({"error": "username, email, and password are required"}), 400
 
