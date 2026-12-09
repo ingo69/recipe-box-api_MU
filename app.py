@@ -9,10 +9,16 @@ import sqlite3
 from flask import Flask, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlite3 import IntegrityError # checks for duplicates
+import os
+import jwt
+from datetime import datetime, timedelta, timezone 
 
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
+
+JWT_SECRET = os.environ.get("JWT_SECRET")
+
 
 
 # HELPERS =======================================
@@ -64,7 +70,6 @@ def get_recipe(recipe_id):
 
 
 # POSTS ===========================================
-
 @app.route("/users", methods=["POST"])
 def register_user():
     data = request.get_json() or {}
@@ -72,11 +77,11 @@ def register_user():
     email = data.get("email")
     password = data.get("password")
    
-    # Bsic validation: all required fields present and non-empty
+    # Basic validation: all required fields present and non-empty
     if not username or not email or not password:
         return jsonify({"error": "username, email, and password are required"}), 400
 
-    # HASH SECURITY FEATURE .............................
+    # PW HASH security ,conversion .............................
     password_hash = generate_password_hash(password)
     
     # insert new user into database...................
@@ -101,7 +106,7 @@ def register_user():
                 "email": email,
             }
         ),
-        200,
+        201,
     )
 
 
@@ -129,8 +134,20 @@ def login():
         # generic failure again – same message/status as unknown user
         return {"error": "Invalid credentials"}, 401
 
-    # success: return authenticated identity (no password or hash)
+    # success: issue a signed JWT carrying the authenticated identity ...
+    if JWT_SECRET is None:
+        # fail safely if the signing secret isn't configured
+        return {"error": "Server misconfiguration"}, 500
+
+    payload = {
+        "sub": str(user["id"]),  # subject = user id as a string
+        "exp": datetime.now(timezone.utc) + timedelta(hours=1),  # 1hr from now limit
+    }
+
+    token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
     return {
+        "token": token,
         "id": user["id"],
         "username": user["username"],
     }, 200
@@ -208,3 +225,4 @@ def delete_recipe(recipe_id):
 
 if __name__ == "__main__":
     app.run(debug=True)
+     
