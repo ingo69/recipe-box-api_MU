@@ -124,7 +124,7 @@ def login():
 
     db = get_db()
     user = db.execute(
-        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role FROM users WHERE username = ?",
         (username,),
     ).fetchone()
 
@@ -144,6 +144,7 @@ def login():
 
     payload = {
         "sub": str(user["id"]),  # subject = user id as a string
+        "role": user["role"], # <-- carry role in the token
         "exp": datetime.now(timezone.utc) + timedelta(hours=1),  # 1hr from now limit
     }
 
@@ -153,6 +154,7 @@ def login():
         "token": token,
         "id": user["id"],
         "username": user["username"],
+        "role": user["role"]
     }, 200
 
 
@@ -236,6 +238,7 @@ def update_recipe(recipe_id):
     
     # ✅ Now payload is verified; we can safely read payload["sub"] later    
     user_id = payload["sub"]
+    role = payload.get("role", "user")
 
     db = get_db()
 
@@ -246,8 +249,9 @@ def update_recipe(recipe_id):
     if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
 	    # recipe["owner_id"] will be an int, user_id is a string from the token
-    if str(recipe["owner_id"]) != str(user_id):
-        return jsonify({"error": "forbidden: not the owner"}), 403
+    if str(recipe["owner_id"]) != str(user_id) and role != "admin":
+        return jsonify({"error": "forbidden: not the owner or admin"}), 403
+
     # ✅ if we get here, the user owns the recipe
 
     # ----- updata the data -----
@@ -302,6 +306,7 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "invalid token"}), 401
 
     user_id = payload["sub"]
+    role = payload.get("role", "user")
 
     db = get_db()
 
@@ -313,8 +318,9 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     # Enforce ownership
-    if str(recipe["owner_id"]) != str(user_id):
-        return jsonify({"error": "forbidden: not the owner"}), 403
+    # owner OR admin can delete
+    if str(recipe["owner_id"]) != str(user_id) and role != "admin":
+        return jsonify({"error": "forbidden: not the owner or admin"}), 403
 
     # Owner may delete
     cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
