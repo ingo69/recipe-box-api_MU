@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 JWT_SECRET = "lso93hf9ah3n5nfa009u09u2n39nca04nikk"  # same as in your .env
 
 payload = {
-    "sub": "6",  # change the user/owner number as you need here
+    "sub": "4",  # change the user/owner number as you need here
     "exp": datetime.now(timezone.utc) + timedelta(seconds=30),
 }
 
