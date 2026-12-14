@@ -6,6 +6,7 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
 import sqlite3
+from dotenv import load_dotenv
 from flask import Flask, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlite3 import IntegrityError # checks for duplicates
@@ -13,18 +14,52 @@ import os
 import jwt
 from datetime import datetime, timedelta, timezone 
 from jwt import ExpiredSignatureError
+from functools import wraps
 
 
+load_dotenv()  # this reads .env into environment variables
+
+JWT_SECRET = os.environ.get("JWT_SECRET")
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
 
-# JWT_SECRET = os.environ.get("JWT_SECRET")
-JWT_SECRET = "lso93hf9ah3n5nfa009u09u2n39nca04nikk" # temp test ode
+
+
 
 
 
 # HELPERS =======================================
+
+def require_auth(f): # modularized Authentication
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        auth_header = request.headers.get("Authorization")
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return jsonify({"error": "authorization problem"}), 401
+
+        token = auth_header.split(" ", 1)[1]
+
+        try:
+            payload = jwt.decode(
+                token,
+                JWT_SECRET,
+                algorithms=["HS256"],
+            )
+        except ExpiredSignatureError:
+            return jsonify({"error": "token expired"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"error": "invalid token"}), 401
+
+        # Save identity for the route to use
+        g.current_user_id = payload["sub"]
+        g.current_user_role = payload.get("role", "user")
+
+        # call the real route function
+        return f(*args, **kwargs)
+
+    return wrapper
+
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(DATABASE)
@@ -159,31 +194,11 @@ def login():
 
 
 @app.post("/recipes")
+@require_auth
 def create_recipe():
 
-    auth_header = request.headers.get("Authorization")
-    
-    # If missing authorization or Bearer keyword → return 401 with a JSON error
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return jsonify({"error": "authorization problem"}), 401
-        
-    # If it’s okay, extract the token string (the part after "Bearer "). For now, just store it in a variable; we’ll verify it with PyJWT next.
-    token = auth_header.split(" ", 1)[1] # split on "", split only once, store second item
-
-    try:
-        # decode and verify the signature.
-        payload = jwt.decode(  
-            token,
-            JWT_SECRET,  # or whatever config key you used
-            algorithms=["HS256"],      # match your login algorithm
-        )
-    except ExpiredSignatureError:       # if token expired
-        return jsonify({"error": "token expired"}), 401
-    except jwt.InvalidTokenError:       # if invalid or tampered token
-        return jsonify({"error": "invalid token"}), 401
-    
-    # ✅ Now payload is verified; we can safely read payload["sub"] later
-    user_id = payload["sub"]
+    # user id is already set by req_auth
+    user_id = g.current_user_id
     
     # --------- CREATE RECIPE -----------
     data = request.get_json(silent=True)
@@ -213,32 +228,10 @@ def create_recipe():
 
 # PATCHES ========================================
 @app.patch("/recipes/<int:recipe_id>")
+@require_auth
 def update_recipe(recipe_id):
-    # ------ authentication -------
-    auth_header = request.headers.get("Authorization")
-        
-    # If missing authorization or Bearer keyword → return 401 with a JSON error
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return jsonify({"error": "authorization problem"}), 401
-            
-    # If it’s okay, extract the token string (the part after "Bearer "). For now, just store it in a variable; we’ll verify it with PyJWT next.
-    token = auth_header.split(" ", 1)[1] # split on "", split only once, store second item
-    
-    try:
-        # decode and verifie the signature.
-        payload = jwt.decode(  
-            token,
-            JWT_SECRET,  # or whatever config key you used
-            algorithms=["HS256"],      # match your login algorithm
-        )
-    except ExpiredSignatureError:       # if token expired
-        return jsonify({"error": "token expired"}), 401
-    except jwt.InvalidTokenError:
-        return jsonify({"error": "invalid token"}), 401
-    
-    # ✅ Now payload is verified; we can safely read payload["sub"] later    
-    user_id = payload["sub"]
-    role = payload.get("role", "user")
+    user_id = g.current_user_id
+    role = g.current_user_role
 
     db = get_db()
 
@@ -287,27 +280,8 @@ def update_recipe(recipe_id):
 
 # DELETES ==============================================
 @app.delete("/recipes/<int:recipe_id>")
+@require_auth # authorization helper
 def delete_recipe(recipe_id):
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return jsonify({"error": "authorization problem"}), 401
-
-    token = auth_header.split(" ", 1)[1]
-
-    try:
-        payload = jwt.decode(
-            token,
-            JWT_SECRET,
-            algorithms=["HS256"],
-        )
-    except ExpiredSignatureError:
-        return jsonify({"error": "token expired"}), 401
-    except jwt.InvalidTokenError:
-        return jsonify({"error": "invalid token"}), 401
-
-    user_id = payload["sub"]
-    role = payload.get("role", "user")
-
     db = get_db()
 
     # Load recipe first
@@ -317,16 +291,16 @@ def delete_recipe(recipe_id):
     if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
 
-    # Enforce ownership
-    # owner OR admin can delete
+    # Enforce ownership and admin role
+    user_id = g.current_user_id
+    role = g.current_user_role
     if str(recipe["owner_id"]) != str(user_id) and role != "admin":
         return jsonify({"error": "forbidden: not the owner or admin"}), 403
-
-    # Owner may delete
-    cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
+    
+    # now owner OR admin can delete
+    db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     db.commit()
     return "", 204
-
 
 if __name__ == "__main__":
     app.run(debug=True)
