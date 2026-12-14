@@ -1,6 +1,11 @@
+# CURRENT UPDATES TO COMMIT
+1- reformatted .env and JWT connection
+2- modularized authentication
+
+
 # TEST TOOLS ##################################
 
-# TOKEN GENERATOR-----------------------
+# ----------- TOKEN GENERATOR ----------
 
 python token_generator.py  #30sec tester
 
@@ -20,7 +25,7 @@ python token_generator.py  #30sec tester
 	}
 
 
-# PATCH TEST---------------------
+# ---------- PATCH TEST---------------------
 
 curl -i -X PATCH "http://127.0.0.1:5000/recipes/7" \
   -H "Content-Type: application/json" \
@@ -29,7 +34,7 @@ curl -i -X PATCH "http://127.0.0.1:5000/recipes/7" \
 
 
 
-# POST TEST ------------------------------
+# ---------- POST TEST ------------------------------
 
 curl -X POST http://127.0.0.1:5000/recipes \
   -H "Content-Type: application/json" \
@@ -42,7 +47,7 @@ curl -X POST http://127.0.0.1:5000/recipes \
   }'
 
 
-# DELETE TEST -----------------------
+# ---------- DELETE TEST -----------------------
 
 curl -i -X DELETE "http://127.0.0.1:5000/recipes/7" \
   -H "Authorization: Bearer token-here"
@@ -78,6 +83,7 @@ id  username   email              password_hash                                 
 
 Current recipes:
 
+sqlite> SELECT * FROM recipes;
 id  title                    ingredients                                      instructions                                                is_public  owner_id
 --  -----------------------  -----------------------------------------------  ----------------------------------------------------------  ---------  --------
 1   Shakshuka                eggs, tomatoes, peppers, onion, cumin, paprika   Simmer the sauce, crack in the eggs, cover until just set.  1
@@ -86,9 +92,10 @@ id  title                    ingredients                                      in
 4   Fresh Patch              stuff                                                                                                        1
 5   Fresher Patch            x                                                                                                            1
 6   Fresher Post             z                                                                                                            1
-7   Owned recipe 1           test ingredients                                 test instructions                                           1          4
-8   Owned recipe 2           test ingredients                                 test instructions                                           1          4
-9   Owned recipe 3           test ingredients                                 test instructions                                           1          4
+8   patch by Admin           test ingredients                                 test instructions                                           1          4
+9   Owned recipe by 4-1      test ingredients                                 test instructions                                           1          4
+10  Owned recipe by 4-2      test ingredients                                 test instructions                                           1          4
+
 sqlite>
 
 
