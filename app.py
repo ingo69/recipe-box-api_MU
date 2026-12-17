@@ -24,11 +24,6 @@ DATABASE = "recipes.db"
 
 app = Flask(__name__)
 
-
-
-
-
-
 # HELPERS =======================================
 
 def require_auth(f): # modularized Authentication
