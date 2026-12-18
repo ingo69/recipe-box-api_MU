@@ -63,13 +63,6 @@ def get_db():
     return g.db
 
 
-@app.teardown_appcontext
-def close_db(exception):
-    db = g.pop("db", None)
-    if db is not None:
-        db.close()
-
-
 def recipe_to_dict(row):
     return {
         "id": row["id"],
@@ -78,6 +71,21 @@ def recipe_to_dict(row):
         "instructions": row["instructions"],
         "is_public": bool(row["is_public"]),
     }
+
+def user_to_dict(row):
+    return {
+        "id": row["id"],
+        "username": row["username"],
+        "email": row["email"],
+        "role": row["role"],
+    }
+
+
+@app.teardown_appcontext
+def close_db(exception):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 
 # GETS =====================================
@@ -100,6 +108,15 @@ def get_recipe(recipe_id):
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
     return jsonify(recipe_to_dict(row))
+
+
+@app.get("/users")
+def list_users():
+    """TODO: make admin only access"""
+    rows = get_db().execute(
+        "SELECT id, username, email, role FROM users ORDER BY id"
+    ).fetchall()
+    return jsonify([user_to_dict(r) for r in rows])
 
 
 # POSTS ===========================================
