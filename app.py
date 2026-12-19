@@ -78,6 +78,7 @@ def user_to_dict(row):
         "username": row["username"],
         "email": row["email"],
         "role": row["role"],
+        "password_hash": row["password_hash"],
     }
 
 
@@ -109,14 +110,14 @@ def get_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
     return jsonify(recipe_to_dict(row))
 
-
 @app.get("/users")
 def list_users():
     """TODO: make admin only access"""
     rows = get_db().execute(
-        "SELECT id, username, email, role FROM users ORDER BY id"
+        "SELECT id, username, email, role, password_hash FROM users ORDER BY id"
     ).fetchall()
     return jsonify([user_to_dict(r) for r in rows])
+
 
 
 # POSTS ===========================================
