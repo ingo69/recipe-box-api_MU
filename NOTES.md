@@ -81,9 +81,7 @@ id  username   email              password_hash                                 
                                   69ddf660960d4fdb8ed507eadfe642485717d04765
 
 
-Current recipes:
-
-sqlite> SELECT * FROM recipes;
+CURRENT RECIPES:
 id  title                    ingredients                                      instructions                                                is_public  owner_id
 --  -----------------------  -----------------------------------------------  ----------------------------------------------------------  ---------  --------
 1   Shakshuka                eggs, tomatoes, peppers, onion, cumin, paprika   Simmer the sauce, crack in the eggs, cover until just set.  1
@@ -94,9 +92,14 @@ id  title                    ingredients                                      in
 6   Fresher Post             z                                                                                                            1
 8   patch by Admin           test ingredients                                 test instructions                                           1          4
 9   Owned recipe by 4-1      test ingredients                                 test instructions                                           1          4
-10  Owned recipe by 4-2      test ingredients                                 test instructions                                           1          4
+10  patch by user4           test ingredients                                 test instructions                                           1          4
+13  Owned recipe by 4-6      test ingredients                                 test instructions                                           1          4
+14  Owned recipe by 4-8      test ingredients                                 test instructions                                           1          4
+15  recipe 7-1               test ingredients                                 test instructions                                           1          5
+16  recipe 7-2               test ingredients                                 test instructions                                           1          5
+17  recipe 7-3               test ingredients                                 test instructions                                           1          5
 
-sqlite>
+
 
 
 SCHEMA = """
